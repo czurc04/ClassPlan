@@ -1,7 +1,9 @@
-import { useEffect, useId, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { embedUrl, parseSpotify, searchUrl, songFromLink } from './spotify'
 import { searchSongs, type SongMatch } from './songSearch'
 import type { Song } from './types'
+
+const isLink = (text: string) => /^(https?:|spotify:)|spotify\.(com|link)/i.test(text)
 
 export function SongPicker({ song, onChange }: { song: Song | null; onChange: (s: Song | null) => void }) {
   const [text, setText] = useState('')
@@ -12,25 +14,44 @@ export function SongPicker({ song, onChange }: { song: Song | null; onChange: (s
   const [active, setActive] = useState(-1)
   const listId = useId()
 
-  // Suggest songs once she pauses typing. If the search is down, typing still works.
-  useEffect(() => {
-    const term = text.trim()
+  const search = useRef({ latest: 0, shown: 0, lastSent: 0, timer: 0 }).current
+
+  /** Ignores searches still waiting or on their way. */
+  function stopSearching() {
+    clearTimeout(search.timer)
+    search.shown = search.latest
+  }
+
+  function closeList() {
+    stopSearching()
     setMatches([])
     setActive(-1)
-    if (term.length < 2 || /^(https?:|spotify:)|spotify\.(com|link)/i.test(term)) return
-    const controller = new AbortController()
-    const timer = setTimeout(() => {
-      searchSongs(term, controller.signal)
+  }
+
+  // Search while she types, a few times a second at most, and keep the last
+  // suggestions up until better ones arrive. If search is down, typing still works.
+  useEffect(() => {
+    const term = text.trim()
+    setActive(-1)
+    if (term.length < 2 || isLink(term)) {
+      search.shown = search.latest
+      setMatches([])
+      return
+    }
+    const wait = Math.max(0, search.lastSent + 200 - Date.now())
+    search.timer = window.setTimeout(() => {
+      const turn = ++search.latest
+      search.lastSent = Date.now()
+      searchSongs(term)
         .then((found) => {
-          if (!controller.signal.aborted) setMatches(found)
+          if (turn <= search.shown) return
+          search.shown = turn
+          setMatches(found)
         })
         .catch(() => {})
-    }, 350)
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [text])
+    }, wait)
+    return () => clearTimeout(search.timer)
+  }, [text, search])
 
   function choose(match: SongMatch) {
     setError('')
@@ -42,14 +63,15 @@ export function SongPicker({ song, onChange }: { song: Song | null; onChange: (s
     if (!matches.length) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
+      // She is choosing now, so late answers must not swap the list under her.
+      stopSearching()
       const step = e.key === 'ArrowDown' ? 1 : -1
       setActive((active + step + matches.length + (active < 0 && step < 0 ? 1 : 0)) % matches.length)
     } else if (e.key === 'Enter' && active >= 0) {
       e.preventDefault()
       choose(matches[active])
     } else if (e.key === 'Escape') {
-      setMatches([])
-      setActive(-1)
+      closeList()
     }
   }
 
@@ -58,7 +80,7 @@ export function SongPicker({ song, onChange }: { song: Song | null; onChange: (s
     const value = text.trim()
     if (!value || loading) return
     const ref = parseSpotify(value)
-    if (!ref && /^(https?:|spotify:)|spotify\.(com|link)/i.test(value)) {
+    if (!ref && isLink(value)) {
       setError("That link won't work here. In Spotify, choose Share, then Copy song link.")
       return
     }
@@ -91,7 +113,7 @@ export function SongPicker({ song, onChange }: { song: Song | null; onChange: (s
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={onKeyDown}
-              onBlur={() => setMatches([])}
+              onBlur={closeList}
             />
             <ul id={listId} role="listbox" aria-label="Song suggestions" hidden={!matches.length}>
               {matches.map((m, i) => (

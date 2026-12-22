@@ -1,107 +1,133 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { Data } from './types'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { Account } from './account'
+import { EMPTY, apply, diff, parseData, type Changes } from './data'
+import { backendFor, signOut as endSession, watchUser } from './firebase'
+import type { Data, FitnessClass } from './types'
 
-const KEY = 'classplan'
-const EMPTY: Data = { version: 1, classes: [], plans: [] }
+/** Plans made before the app had accounts. They move into the account at sign-in. */
+const GUEST_KEY = 'classplan'
+/** Who was signed in last, so their plans show at once, even offline. */
+const USER_KEY = 'classplan-user'
 
 export const newId = () => crypto.randomUUID()
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
-const hasStrings = (v: Record<string, unknown>, ...keys: string[]) =>
-  keys.every((k) => typeof v[k] === 'string')
+const loadGuest = (): Data => parseData(localStorage.getItem(GUEST_KEY) ?? '') ?? EMPTY
 
-function isGroup(g: unknown): boolean {
-  return (
-    isObject(g) &&
-    hasStrings(g, 'id', 'name') &&
-    typeof g.minutes === 'number' &&
-    (g.song === null || (isObject(g.song) && hasStrings(g.song, 'title'))) &&
-    Array.isArray(g.exercises) &&
-    g.exercises.every((e) => isObject(e) && hasStrings(e, 'id', 'name', 'sets', 'reps', 'weight', 'notes'))
-  )
-}
-
-/** Returns the data if the text is a valid ClassPlan save, otherwise null. */
-export function parseData(text: string): Data | null {
-  try {
-    const d: unknown = JSON.parse(text)
-    const ok =
-      isObject(d) &&
-      d.version === 1 &&
-      Array.isArray(d.classes) &&
-      d.classes.every((c) => isObject(c) && hasStrings(c, 'id', 'name') && typeof c.minutes === 'number') &&
-      Array.isArray(d.plans) &&
-      d.plans.every(
-        (p) =>
-          isObject(p) &&
-          hasStrings(p, 'id', 'classId', 'title', 'date') &&
-          Array.isArray(p.groups) &&
-          p.groups.every(isGroup),
-      )
-    return ok ? (d as Data) : null
-  } catch {
-    return null
-  }
-}
-
-function load(): Data {
-  const text = localStorage.getItem(KEY)
-  if (!text) return EMPTY
-  const data = parseData(text)
-  // Never overwrite plans we could not read; set them aside first.
-  if (!data) localStorage.setItem(`${KEY}-unreadable`, text)
-  return data ?? EMPTY
-}
-
-type Undo = { message: string; before: Data }
+type Undo = { message: string; changes: Changes }
 
 export function useStore() {
-  const [data, setData] = useState(load)
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
+  const [account, setAccount] = useState<Account | null>(() => {
+    const uid = localStorage.getItem(USER_KEY)
+    return uid ? new Account(uid, localStorage, redraw) : null
+  })
+  /** False until we know whether someone is signed in. */
+  const [ready, setReady] = useState(account !== null)
+  const [user, setUser] = useState({ email: '', googleName: '' })
   const [undo, setUndo] = useState<Undo | null>(null)
-  const [saveFailed, setSaveFailed] = useState(false)
+  const accountRef = useRef(account)
 
   useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(data))
-      setSaveFailed(false)
-    } catch {
-      setSaveFailed(true)
-    }
-  }, [data])
-
-  // Keep two open tabs in step, so one cannot overwrite the other.
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      const next = e.key === KEY && e.newValue ? parseData(e.newValue) : null
-      if (next) {
+    const show = (next: Account | null) => {
+      if (accountRef.current !== next) {
+        accountRef.current?.disconnect()
         setUndo(null)
-        setData(next)
       }
+      accountRef.current = next
+      setAccount(next)
+      setReady(true)
     }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
+    const stopWatching = watchUser((person) => {
+      setUser({ email: person?.email ?? '', googleName: person?.displayName ?? '' })
+      if (!person) {
+        localStorage.removeItem(USER_KEY)
+        show(null)
+        return
+      }
+      localStorage.setItem(USER_KEY, person.uid)
+      const current = accountRef.current
+      const next = current?.uid === person.uid ? current : new Account(person.uid, localStorage, redraw)
+      show(next)
+      const guest = loadGuest()
+      next.connect(backendFor(person.uid), guest, () => {
+        if (!guest.classes.length && !guest.plans.length) return
+        // They belong to the account now. Keep one spare copy, just in case.
+        localStorage.setItem(`${GUEST_KEY}-before-sync`, JSON.stringify(guest))
+        localStorage.removeItem(GUEST_KEY)
+      })
+    })
+    return () => {
+      stopWatching()
+      accountRef.current?.disconnect()
+    }
   }, [])
 
-  const update = useCallback((change: (d: Data) => Data) => {
-    setUndo(null)
-    setData(change)
-  }, [])
+  const data = account ? account.data : EMPTY
+
+  const change = useCallback(
+    (fn: (d: Data) => Data) => account?.change(diff(account.data, fn(account.data))),
+    [account],
+  )
+
+  const update = useCallback(
+    (fn: (d: Data) => Data) => {
+      setUndo(null)
+      change(fn)
+    },
+    [change],
+  )
 
   /** Like update, but offers an Undo until the next change. */
   const updateWithUndo = useCallback(
-    (message: string, change: (d: Data) => Data) => {
-      setUndo({ message, before: data })
-      setData(change)
+    (message: string, fn: (d: Data) => Data) => {
+      setUndo({ message, changes: diff(fn(data), data) })
+      change(fn)
     },
-    [data],
+    [change, data],
   )
 
   const runUndo = () => {
-    if (undo) setData(undo.before)
+    if (undo) change((d) => apply(d, undo.changes))
     setUndo(null)
   }
 
-  return { data, update, updateWithUndo, undo, runUndo, dismissUndo: () => setUndo(null), saveFailed }
+  /** Returns a message if signing out now would lose changes, otherwise ''. */
+  async function signOut(): Promise<string> {
+    if (account?.hasUnsaved) {
+      account.flush()
+      return "Some changes haven't synced yet. Connect to the internet, wait for Synced, then sign out."
+    }
+    account?.forget()
+    localStorage.removeItem(`${GUEST_KEY}-before-sync`)
+    await endSession()
+    return ''
+  }
+
+  return {
+    data,
+    update,
+    updateWithUndo,
+    undo,
+    runUndo,
+    dismissUndo: () => setUndo(null),
+    ready,
+    signedIn: account !== null,
+    loaded: account?.loaded ?? false,
+    status: account?.status ?? 'connecting',
+    saveFailed: account?.storageFailed ?? false,
+    ...user,
+    signOut,
+  }
 }
 
 export type Store = ReturnType<typeof useStore>
+
+export function deleteClass(store: Store, cls: FitnessClass) {
+  const count = store.data.plans.filter((p) => p.classId === cls.id).length
+  const plans = count === 0 ? '' : count === 1 ? ' and its plan' : ` and its ${count} plans`
+  store.updateWithUndo(`Deleted ${cls.name || 'class'}${plans}.`, (d) => ({
+    ...d,
+    classes: d.classes.filter((c) => c.id !== cls.id),
+    plans: d.plans.filter((p) => p.classId !== cls.id),
+  }))
+}

@@ -40,6 +40,8 @@ export type FitnessClass = {
 
 export type Data = {
   version: 1
+  /** Her first name, for the greeting. Missing until she has given it. */
+  name?: string
   classes: FitnessClass[]
   plans: Plan[]
 }

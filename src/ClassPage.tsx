@@ -1,4 +1,4 @@
-import { newId, type Store } from './store'
+import { deleteClass, newId, type Store } from './store'
 import { dateTitle, formatDate, today } from './dates'
 import type { FitnessClass, Plan } from './types'
 
@@ -24,7 +24,7 @@ export function ClassPage({ store, cls }: { store: Store; cls: FitnessClass }) {
   const { data, update, updateWithUndo } = store
   const plans = data.plans
     .filter((p) => p.classId === cls.id)
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
 
   const edit = (change: Partial<FitnessClass>) =>
     update((d) => ({
@@ -38,11 +38,7 @@ export function ClassPage({ store, cls }: { store: Store; cls: FitnessClass }) {
   }
 
   function removeClass() {
-    updateWithUndo(`Deleted ${cls.name || 'class'} and its plans.`, (d) => ({
-      ...d,
-      classes: d.classes.filter((c) => c.id !== cls.id),
-      plans: d.plans.filter((p) => p.classId !== cls.id),
-    }))
+    deleteClass(store, cls)
     location.hash = '#/'
   }
 

@@ -1,12 +1,23 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { newId, parseData, type Store } from './store'
+import { parseData } from './data'
+import { deleteClass, newId, type Store } from './store'
 import { today } from './dates'
 
-export function ClassList({ store }: { store: Store }) {
+const STATUS = {
+  connecting: 'Not connected yet. Changes are saved on this device and will sync later.',
+  saving: "Changes are saved on this device and will sync when you're online.",
+  synced: 'Synced. Your plans show up anywhere you sign in.',
+  error: "Couldn't sync. Changes are saved on this device. Reload the page to try again.",
+}
+
+export function ClassList({ store, onChangeName }: { store: Store; onChangeName: () => void }) {
   const { data, update, updateWithUndo } = store
   const [name, setName] = useState('')
   const [minutes, setMinutes] = useState('45')
   const [restoreError, setRestoreError] = useState('')
+
+  // Alphabetical, so every device shows the same order.
+  const classes = [...data.classes].sort((a, b) => a.name.localeCompare(b.name))
 
   function addClass(e: FormEvent) {
     e.preventDefault()
@@ -38,7 +49,7 @@ export function ClassList({ store }: { store: Store }) {
       return
     }
     setRestoreError('')
-    updateWithUndo('Backup restored. It replaced what was here.', () => restored)
+    updateWithUndo('Backup restored. It replaced what was here.', (d) => ({ ...restored, name: d.name }))
   }
 
   return (
@@ -58,7 +69,7 @@ export function ClassList({ store }: { store: Store }) {
       )}
 
       <ul className="index">
-        {data.classes.map((c) => {
+        {classes.map((c) => {
           const count = data.plans.filter((p) => p.classId === c.id).length
           return (
             <li key={c.id}>
@@ -69,6 +80,13 @@ export function ClassList({ store }: { store: Store }) {
                   {count === 1 ? '1 plan' : `${count} plans`}
                 </span>
               </a>
+              <button
+                className="quiet"
+                aria-label={`Delete ${c.name || 'untitled class'}`}
+                onClick={() => deleteClass(store, c)}
+              >
+                Delete
+              </button>
             </li>
           )
         })}
@@ -93,8 +111,14 @@ export function ClassList({ store }: { store: Store }) {
       </form>
 
       <footer>
-        <p>Plans are saved in this browser, on this computer.</p>
+        <p className="sync">
+          {STATUS[store.status]}
+          {store.email && <span className="account">{store.email}</span>}
+        </p>
         <div className="actions">
+          <button className="quiet" onClick={onChangeName}>
+            Change name
+          </button>
           <button className="quiet" onClick={downloadBackup}>
             Download backup
           </button>

@@ -1,14 +1,15 @@
 # ClassPlan
 
-A simple planner for exercise classes. Built with React, TypeScript and Vite.
+I built ClassPlan for my mom, who teaches exercise classes. It's inspired by how committed she is to her classes and to the community around them.
 
-## Run it
+> "There is nothing like this for instructors. We all just write in notepads, or frantically try to make spreadsheets."
+>
+> — My mom
 
-```bash
-npm install
-npm run dev
-```
+ClassPlan gives her one place to plan each class: exercises grouped by muscle, with sets, reps, weights, notes and a song for each group.
 
-Then open http://localhost:5173.
+## Use it
 
-Plans are saved in the browser (`localStorage`), so there is no server or login.
+**[Open ClassPlan](https://czurc04.github.io/ClassPlan/)**
+
+There's nothing to install. Choose **Continue with Google** to make your account, and tell it your first name. Sign in with the same Google account on your computer and your phone, and your plans will be on both.

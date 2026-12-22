@@ -1,11 +1,11 @@
-/* Colors come from the inspo: warm studio cream, espresso brown, cycling-poster coral. */
+/* Colors come from the inspo: warm studio cream, espresso brown, sage from the dumbbell and matcha. */
 :root {
   --cream: #e6ddd3;
   --light: #f3ede6;
   --espresso: #352725;
   --soft: #6b5850;
   --line: #c9bbae;
-  --coral: #f0694a;
+  --green: #93aa7e;
   --display: 'League Spartan Variable', 'Century Gothic', sans-serif;
   color: var(--espresso);
   background: var(--cream);
@@ -29,8 +29,8 @@ button, input { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 8px 12px; min-height: 40px; border-radius: 8px; }
 button:disabled { opacity: 0.3; cursor: default; }
 :focus-visible { outline: 2px solid var(--espresso); outline-offset: 2px; }
-.primary { background: var(--coral); font-weight: 700; padding: 8px 20px; white-space: nowrap; }
-.primary:hover { background: #f57f63; }
+.primary { background: var(--green); font-weight: 700; padding: 8px 20px; white-space: nowrap; }
+.primary:hover { background: #a3b98f; }
 .quiet { font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; white-space: nowrap; }
 .quiet:hover { text-decoration-color: currentColor; }
 input { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 0; min-height: 40px; min-width: 0; width: 100%; }
@@ -52,7 +52,7 @@ input.short { width: 56px; }
 .index li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 .index a { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 24px; padding: 20px 0 14px; text-decoration: none; }
 .index-name { font: 700 40px/1.05 var(--display); letter-spacing: -0.03em; overflow-wrap: anywhere; }
-.index a:hover .index-name { text-decoration: underline; text-decoration-color: var(--coral); text-decoration-thickness: 4px; text-underline-offset: 6px; }
+.index a:hover .index-name { text-decoration: underline; text-decoration-color: var(--green); text-decoration-thickness: 4px; text-underline-offset: 6px; }
 .plans a { padding-right: 24px; }
 .plans .index-name { font-size: 28px; }
 .summary { flex-basis: 100%; color: var(--soft); font-size: 15px; }
@@ -90,11 +90,15 @@ nav { display: flex; gap: 8px; margin-bottom: 32px; font-size: 14px; color: var(
 
 .inline-form { display: flex; gap: 8px; margin-top: 16px; max-width: 420px; }
 
-/* The song strip borrows the dark, coral-lit cycling poster. */
+/* The song strip keeps the glow of the cycling poster, in green. */
 .song-form { display: flex; align-items: center; gap: 12px; max-width: 420px; margin-top: 8px; }
+.song-search { position: relative; flex: 1; min-width: 0; }
+.song-search ul { position: absolute; z-index: 2; top: calc(100% + 4px); left: 0; right: 0; background: var(--light); border: 1px solid var(--line); border-radius: 12px; padding: 4px; box-shadow: 0 8px 24px rgb(53 39 37 / 0.16); }
+.song-search li { display: flex; flex-direction: column; line-height: 1.35; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+.song-search li:hover, .song-search li[aria-selected='true'] { background: var(--cream); }
 .field-error { font-size: 14px; margin-top: 8px; }
 .song { margin-top: 12px; }
-.song-bar { display: flex; align-items: center; gap: 12px; padding: 4px 8px 4px 16px; border-radius: 12px; color: var(--light); background: radial-gradient(circle at 0 120%, #a83c25, transparent 45%), var(--espresso); }
+.song-bar { display: flex; align-items: center; gap: 12px; padding: 4px 8px 4px 16px; border-radius: 12px; color: var(--light); background: radial-gradient(circle at 0 120%, #4f6a3d, transparent 45%), var(--espresso); }
 .song-title { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .song-bar button, .song-bar a { font-size: 14px; padding: 8px; white-space: nowrap; }
 .song-bar :focus-visible { outline-color: var(--light); }

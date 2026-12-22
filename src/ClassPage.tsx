@@ -1,12 +1,16 @@
 import { newId, type Store } from './store'
-import { formatDate, today } from './dates'
+import { dateTitle, formatDate, today } from './dates'
 import type { FitnessClass, Plan } from './types'
 
 function copyOf(plan: Plan): Plan {
   return {
     ...plan,
     id: newId(),
-    title: `${plan.title || 'Untitled plan'} copy`,
+    // A plan named after its date gets the new date; a custom name is kept.
+    title:
+      !plan.title || plan.title === dateTitle(plan.date)
+        ? dateTitle(today())
+        : `${plan.title} copy`,
     date: today(),
     groups: plan.groups.map((g) => ({
       ...g,
@@ -68,7 +72,7 @@ export function ClassPage({ store, cls }: { store: Store; cls: FitnessClass }) {
         </label>
         <button
           className="primary"
-          onClick={() => open({ id: newId(), classId: cls.id, title: '', date: today(), groups: [] })}
+          onClick={() => open({ id: newId(), classId: cls.id, title: dateTitle(today()), date: today(), groups: [] })}
         >
           New plan
         </button>

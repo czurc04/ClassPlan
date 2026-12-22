@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { newId, type Store } from './store'
-import { formatDate } from './dates'
+import { dateTitle, formatDate } from './dates'
 import { GROUP_NAMES } from './exercises'
 import { GroupCard } from './GroupCard'
 import type { FitnessClass, Group, Plan } from './types'
@@ -62,7 +62,15 @@ export function PlanEditor({ store, cls, plan }: { store: Store; cls: FitnessCla
             type="date"
             aria-label="Class date"
             value={plan.date}
-            onChange={(e) => edit((p) => ({ ...p, date: e.target.value }))}
+            onChange={(e) => {
+              const date = e.target.value
+              // Keep a date name in step with the date, but leave custom names alone.
+              edit((p) => ({
+                ...p,
+                date,
+                title: date && (!p.title || p.title === dateTitle(p.date)) ? dateTitle(date) : p.title,
+              }))
+            }}
           />
           <p className="total">
             <strong>{total} min</strong> planned
